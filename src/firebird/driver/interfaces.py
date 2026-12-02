@@ -993,6 +993,7 @@ class iBatch(iBatch_v3):
         """
         self.vtable.close(self, self.status)
         self._check()
+        self._refcnt = 0
     def get_info(self, items: bytes, buffer: bytes) -> None:
         """Requests information about batch.
         """
