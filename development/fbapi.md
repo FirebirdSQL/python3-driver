@@ -17,3 +17,13 @@ Changes to C layouts, pointer types, or signatures can affect every higher-level
 Compare them with the supported Firebird client API and run focused integration tests on
 the affected Firebird versions. Preserve the initialization order used by `interfaces.py`
 and `core.py` hooks.
+
+Variadic C functions must be called as variadic: keep `argtypes` to the fixed parameters and
+pass the rest after them, wrapped in their ctypes types, so ctypes passes them as variadic.
+`isc_event_block()` is one. Declaring its event names as extra fixed `argtypes` works on
+x86-64, where both kinds are passed the same way, but on macOS arm64 variadic arguments go on
+the stack, and the names arrived as garbage or crashed the process.
+Keep the last fixed argument at least `int` wide: Apple's system libffi (used by Homebrew's
+Python) fails `ffi_prep_cif_var()` when it is narrower, so `isc_event_block()`'s `ISC_USHORT`
+count is declared `c_int`. `tests/test_events.py::test_event_block_names` checks the buffer it
+builds.

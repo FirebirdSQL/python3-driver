@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Events on macOS arm64: `isc_event_block()` is variadic, but its event names were passed
+  as fixed ctypes arguments, so they reached the client library as garbage or crashed the
+  process. They're now passed as variadic arguments, after a count declared `int` so that
+  Apple's system libffi (Homebrew's Python) accepts the call.
+
 ## [2.1.2] - 2026-10-31
 
 ### Fixed

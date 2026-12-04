@@ -2129,8 +2129,12 @@ class FirebirdAPI:
                                              FB_API_HANDLE_PTR, ISC_QUAD_PTR,
                                              ISC_ARRAY_DESC_PTR, c_void_p, ISC_LONG_PTR]
         #
+        # The event count is ISC_USHORT in C, declared c_int here: isc_event_block() is called
+        # as variadic, and Apple's system libffi (used by Homebrew's Python) fails
+        # ffi_prep_cif_var() when the last fixed argument is narrower than int. The count is
+        # at most 15 and is passed widened to a register on every supported platform.
         self.P_isc_event_block = CFUNCTYPE(ISC_LONG, POINTER(POINTER(ISC_UCHAR)),
-                                           POINTER(POINTER(ISC_UCHAR)), ISC_USHORT)
+                                           POINTER(POINTER(ISC_UCHAR)), c_int)
         # C_isc_event_block(ISC_LONG, POINTER(POINTER(ISC_UCHAR)), POINTER(POINTER(ISC_UCHAR)), ISC_USHORT)
         self.C_isc_event_block = self.P_isc_event_block(('isc_event_block', self.client_library))
         self.P_isc_event_block_args = self.C_isc_event_block.argtypes
@@ -2229,15 +2233,19 @@ class FirebirdAPI:
             self._provider._initialize(root, self.util.get_client_version())
 
     def isc_event_block(self, event_buffer: bytes, result_buffer: bytes, *args) -> int:
-        """Convenience wrapper for isc_event_block() API function. Injects variable
-        number of parameters into `C_isc_event_block` call.
+        """Convenience wrapper for isc_event_block() API function. Passes variable
+        number of event names to `C_isc_event_block` call.
+
+        isc_event_block() is variadic in C, so the event names are passed after the three
+        fixed arguments without adding them to `argtypes`, and ctypes calls the function as
+        variadic. Declared as fixed arguments they reached the client library only where
+        both kinds are passed the same way: on macOS arm64 variadic arguments go on the
+        stack, and the names arrived as garbage or crashed the process.
         """
         if len(args) > 15: # noqa: PLR2004
             raise ValueError("isc_event_block takes no more than 15 event names")
-        newargs = list(self.P_isc_event_block_args)
-        newargs.extend(STRING for x in args)
-        self.C_isc_event_block.argtypes = newargs
-        return self.C_isc_event_block(event_buffer, result_buffer, len(args), *args)
+        return self.C_isc_event_block(event_buffer, result_buffer, len(args),
+                                      *[STRING(x) for x in args])
 
 def has_api() -> bool:
     """Reaturns True if Firebird API is already loaded.

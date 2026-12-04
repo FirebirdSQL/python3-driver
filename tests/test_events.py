@@ -24,7 +24,9 @@
 
 import time
 import threading
+from ctypes import pointer, string_at
 import pytest
+from firebird.driver import fbapi
 from firebird.driver import (create_database, DatabaseError, connect_server, ShutdownMethod,
                              ShutdownMode, PageSize)
 
@@ -65,6 +67,21 @@ END""")
         yield con
     finally:
         con.drop_database()
+
+def test_event_block_names(event_db):
+    # isc_event_block() is variadic in C. Its event names must reach the event parameter
+    # buffer on every platform: on macOS arm64 they arrived as garbage when passed as fixed
+    # arguments, or crashed the process.
+    names = [b'insert_1', b'c1_updated', b'insert_other']
+    event_buf = pointer(fbapi.ISC_UCHAR(0))
+    result_buf = pointer(fbapi.ISC_UCHAR(0))
+    length = fbapi.get_api().isc_event_block(pointer(event_buf), pointer(result_buf), *names)
+    try:
+        expected = b'\x01' + b''.join(bytes([len(n)]) + n + b'\x00\x00\x00\x00' for n in names)
+        assert string_at(event_buf, length) == expected
+    finally:
+        fbapi.get_api().client_library.isc_free(event_buf)
+        fbapi.get_api().client_library.isc_free(result_buf)
 
 def test_one_event(event_db):
     def send_events(command_list):
