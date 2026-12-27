@@ -41,7 +41,6 @@ from __future__ import annotations
 import datetime
 import sys
 import threading
-from collections.abc import ByteString
 from contextlib import suppress
 from ctypes import (
     byref,
@@ -230,16 +229,16 @@ class iStatus(iDisposable):
     def get_state(self) -> StateFlag:
         "Returns state flags, may be OR-ed."
         return StateFlag(self.vtable.getState(self))
-    def set_errors2(self, length: int, value: ByteString) -> None:
+    def set_errors2(self, length: int, value: bytes) -> None:
         "Set contents of errors vector with length explicitly specified in a call"
         self.vtable.setErrors2(self, length, value)
-    def set_warning2(self, length: int, value: ByteString) -> None:
+    def set_warning2(self, length: int, value: bytes) -> None:
         "Set contents of warnings vector with length explicitly specified in a call"
         self.vtable.setWarnings2(self, length, value)
-    def set_errors(self, value: ByteString) -> None:
+    def set_errors(self, value: bytes) -> None:
         "Set contents of errors vector, length is defined by value context"
         self.vtable.setErrors(self, value)
-    def set_warnings(self, value: ByteString) -> None:
+    def set_warnings(self, value: bytes) -> None:
         "Set contents of warnings vector, length is defined by value context"
         self.vtable.setWarnings(self, value)
     def get_errors(self) -> a.ISC_STATUS_ARRAY_PTR:
